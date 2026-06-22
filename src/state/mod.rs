@@ -1,4 +1,6 @@
 pub mod connection;
+mod connection_types;
+pub mod dsn;
 pub mod events;
 pub mod handlers;
 pub mod mode;
