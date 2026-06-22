@@ -231,6 +231,7 @@ impl<'a> NodeExt for tree_sitter::Node<'a> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
