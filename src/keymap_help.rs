@@ -69,9 +69,15 @@ pub fn get_keybindings(window: &Window, mode: &Mode) -> Vec<KeyBinding> {
             KeyBinding { keys: "Ctrl+E", description: "Execute statement" },
             KeyBinding { keys: "Ctrl+C", description: "Cancel query" },
             KeyBinding { keys: "Ctrl+P/N", description: "History prev/next" },
+            KeyBinding { keys: "Ctrl+Space", description: "Trigger completion" },
+            KeyBinding {
+                keys: "Ctrl+N/P / ↑↓", description: "Completion prev/next (popup open)"
+            },
+            KeyBinding { keys: "Tab / Enter", description: "Accept completion (popup open)" },
+            KeyBinding { keys: "Esc", description: "Dismiss completion popup" },
             KeyBinding { keys: "Backspace", description: "Delete previous char" },
-            KeyBinding { keys: "Enter", description: "New line" },
-            KeyBinding { keys: "Tab", description: "Insert tab (4 spaces)" },
+            KeyBinding { keys: "Tab", description: "Insert tab (4 spaces, no popup)" },
+            KeyBinding { keys: "Enter", description: "New line (no popup)" },
         ],
         Mode::Command { .. } => vec![
             KeyBinding { keys: "Enter", description: "Execute command" },

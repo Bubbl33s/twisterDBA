@@ -1,5 +1,6 @@
 pub mod buffer;
 pub mod buffer_keys;
+pub mod complete;
 pub mod history;
 pub mod render;
 pub mod tree;

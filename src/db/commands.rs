@@ -14,7 +14,6 @@ pub enum DbCommand {
     LoadSchema {
         connection_name: String,
     },
-    #[allow(dead_code)]
     LoadColumns {
         connection_name: String,
         schema: String,

@@ -135,6 +135,7 @@ impl AppState {
             },
             DbEvent::SchemaLoaded { connection_name, nodes } => {
                 self.explorer.set_tree_for_source(connection_name, nodes.clone());
+                self.completion.set_schema(connection_name, nodes);
             },
             DbEvent::ColumnsLoaded { connection_name, schema, table, columns } => {
                 let column_nodes: Vec<SchemaNode> = columns
@@ -147,9 +148,23 @@ impl AppState {
                     })
                     .collect();
                 self.explorer.insert_columns(connection_name, schema, table, column_nodes);
+                self.completion.set_columns(
+                    connection_name,
+                    schema,
+                    table,
+                    columns.iter().map(|c| c.name.clone()).collect(),
+                );
+                self.refresh_completion();
             },
             DbEvent::TableDetailsLoaded { connection_name, schema, table, details } => {
                 self.explorer.insert_table_details(connection_name, schema, table, details.clone());
+                self.completion.set_columns(
+                    connection_name,
+                    schema,
+                    table,
+                    details.columns.iter().map(|c| c.name.clone()).collect(),
+                );
+                self.refresh_completion();
             },
             DbEvent::QueryStarted { .. } => {
                 let is_page_fetch = {

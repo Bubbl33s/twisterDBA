@@ -3,12 +3,83 @@ use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Paragraph},
+    widgets::{Block, Borders, Clear, Paragraph},
 };
 
+use crate::editor::complete::{Candidate, CompletionKind};
 use crate::keymap_help;
 use crate::state::{AppState, CellPopupState, Mode, Window};
+use crate::theme::Theme;
 use crate::ui::utils::{centered_rect, format_count, render_help_footer};
+
+/// Render the completion popup anchored to the cursor within the editor text area.
+///
+/// `inner` is the editor's text rectangle, `scroll` its vertical scroll offset,
+/// and `anchor_row`/`anchor_col` the buffer position of the token being completed.
+#[allow(clippy::too_many_arguments)]
+pub fn render_completion(
+    f: &mut Frame,
+    inner: Rect,
+    scroll: usize,
+    items: &[Candidate],
+    selected: usize,
+    anchor_row: usize,
+    anchor_col: usize,
+    theme: &Theme,
+) {
+    if items.is_empty() || anchor_row < scroll {
+        return;
+    }
+
+    const MAX_VISIBLE: usize = 8;
+    let visible = items.len().min(MAX_VISIBLE);
+    let content_width = items.iter().map(|c| c.text.chars().count()).max().unwrap_or(0) + 4;
+    let width = (content_width as u16).clamp(12, inner.width.max(12)).min(inner.width.max(1));
+    let height = visible as u16 + 2;
+
+    // Anchor screen position of the token start.
+    let anchor_y = inner.y + (anchor_row - scroll) as u16;
+    let anchor_x = inner.x + anchor_col.min(inner.width as usize) as u16;
+
+    // Prefer placing the list below the cursor line; flip above if it would overflow.
+    let below = anchor_y + 1;
+    let y = if below + height <= inner.y + inner.height {
+        below
+    } else {
+        anchor_y.saturating_sub(height)
+    };
+    let x = anchor_x.min(inner.x + inner.width.saturating_sub(width));
+
+    let area = Rect { x, y, width, height };
+
+    // Scroll the list so the selected item stays visible.
+    let first = if selected >= visible { selected - visible + 1 } else { 0 };
+
+    let lines: Vec<Line> = items
+        .iter()
+        .enumerate()
+        .skip(first)
+        .take(visible)
+        .map(|(i, c)| {
+            let marker = match c.kind {
+                CompletionKind::Relation => "▣",
+                CompletionKind::Column => "▸",
+                CompletionKind::Keyword => "◇",
+            };
+            let style = if i == selected {
+                Style::default().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(theme.identifier)
+            };
+            Line::from(Span::styled(format!(" {} {} ", marker, c.text), style))
+        })
+        .collect();
+
+    let block =
+        Block::default().borders(Borders::ALL).style(Style::default().bg(Color::Rgb(40, 42, 46)));
+    f.render_widget(Clear, area);
+    f.render_widget(Paragraph::new(Text::from(lines)).block(block), area);
+}
 
 pub fn render_cell_popup(f: &mut Frame, area: Rect, popup: &CellPopupState) {
     let popup_area = centered_rect(80, 80, area);

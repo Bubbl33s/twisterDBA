@@ -74,6 +74,18 @@ impl TextBuffer {
         }
     }
 
+    /// Replace the graphemes from `start_col` up to the current cursor column on
+    /// the cursor line with `text`, leaving the cursor after the inserted text.
+    /// Used to accept a completion candidate over the typed prefix.
+    pub fn replace_current_token(&mut self, start_col: usize, text: &str) {
+        let row = self.cursor_row;
+        let start = start_col.min(self.cursor_col);
+        let start_byte = Self::byte_offset(&self.lines[row], start);
+        let end_byte = Self::byte_offset(&self.lines[row], self.cursor_col);
+        self.lines[row].replace_range(start_byte..end_byte, text);
+        self.cursor_col = start + Self::grapheme_count(text);
+    }
+
     pub fn insert_char(&mut self, c: char) {
         let offset = Self::byte_offset(&self.lines[self.cursor_row], self.cursor_col);
         self.lines[self.cursor_row].insert(offset, c);

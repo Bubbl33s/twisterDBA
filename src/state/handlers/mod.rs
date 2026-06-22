@@ -1,5 +1,6 @@
 pub(crate) mod command;
 mod command_format;
+mod completion;
 mod connect;
 mod explorer;
 mod insert;

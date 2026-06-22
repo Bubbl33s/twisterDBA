@@ -57,7 +57,9 @@ pub fn render(f: &mut Frame, state: &AppState) {
         PopupState::KeymapHelp { scroll } => {
             popup::render_keymap_help(f, full_area, &state.focused_window, &state.mode, *scroll);
         },
-        PopupState::None => {},
+        // The completion popup is rendered inline with the focused editor (where
+        // the cursor anchor is known) — see render_sql_editor.
+        PopupState::Completion { .. } | PopupState::None => {},
     }
 }
 

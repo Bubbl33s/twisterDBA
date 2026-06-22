@@ -19,6 +19,7 @@ use tokio::sync::mpsc;
 use crate::config::Config;
 use crate::db::client::DbCommand;
 use crate::editor::SqlEditor;
+use crate::editor::complete::CompletionEngine;
 use crate::explorer::{DbSource, SchemaExplorer};
 use crate::lua::LuaRuntime;
 use crate::theme::Theme;
@@ -71,6 +72,8 @@ pub struct AppState {
     pub status_message: Option<String>,
     pub theme: Theme,
     pub lua_runtime: Option<LuaRuntime>,
+    pub completion: CompletionEngine,
+    pub(crate) completion_pending: bool,
     pub(crate) pending_prefix: Option<char>,
     pub(crate) pending_space: bool,
     pub(crate) cell_edit_new_value: Option<String>,
@@ -107,6 +110,8 @@ impl AppState {
             status_message: None,
             theme: Theme::darcula(),
             lua_runtime: None,
+            completion: CompletionEngine::new(),
+            completion_pending: false,
             pending_prefix: None,
             pending_space: false,
             cell_edit_new_value: None,

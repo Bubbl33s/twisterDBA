@@ -1,3 +1,5 @@
+use crate::editor::complete::Candidate;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum PopupState {
     None,
@@ -12,6 +14,13 @@ pub enum PopupState {
     },
     KeymapHelp {
         scroll: usize,
+    },
+    Completion {
+        items: Vec<Candidate>,
+        selected: usize,
+        /// Buffer position (grapheme col + line) where the completed token starts.
+        anchor_row: usize,
+        anchor_col: usize,
     },
 }
 

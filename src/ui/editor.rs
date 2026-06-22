@@ -138,4 +138,22 @@ pub fn render_sql_editor(
     }
 
     f.render_widget(Paragraph::new(Text::from(lines)).block(block), area);
+
+    // Completion popup is anchored to this editor's text area and cursor.
+    if is_focused
+        && state.focused_window == Window::QueryEditor
+        && let crate::state::PopupState::Completion { items, selected, anchor_row, anchor_col } =
+            &state.popup
+    {
+        super::popup::render_completion(
+            f,
+            inner,
+            buffer.scroll_offset,
+            items,
+            *selected,
+            *anchor_row,
+            *anchor_col,
+            theme,
+        );
+    }
 }
