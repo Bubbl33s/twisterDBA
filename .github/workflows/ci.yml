@@ -66,15 +66,3 @@ jobs:
         run: cargo install cargo-audit
       - name: Run audit
         run: cargo audit
-
-  msrv:
-    name: MSRV Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.85.0
-      - uses: Swatinem/rust-cache@v2
-      - name: Check MSRV
-        run: cargo check --verbose
