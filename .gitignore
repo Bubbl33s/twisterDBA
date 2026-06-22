@@ -23,3 +23,11 @@ Thumbs.db
 
 # Node
 node_modules/
+
+# AI / spec-driven-development tooling (not tracked)
+/ai-specs/
+/openspec/
+/.opencode/
+/.claude/
+/AGENTS.md
+/CLAUDE.md

@@ -2,133 +2,10 @@ use crossterm::event::{KeyCode, KeyEvent};
 use secrecy::SecretString;
 
 use crate::db::client::DbCommand;
-use crate::state::{ConnectionEntry, ConnectionStatus, DialogStep, Mode};
+use crate::state::{AppState, ConnectionEntry, ConnectionStatus, DialogStep, Mode};
 
-impl super::super::AppState {
-    pub(crate) fn handle_connect_dialog_key(&mut self, key: KeyEvent) {
-        if let Mode::ConnectDialog { form } = &mut self.mode {
-            match form.step {
-                DialogStep::SelectType => self.handle_step1_key(key),
-                DialogStep::EnterDetails => self.handle_step2_key(key),
-            }
-        }
-    }
-
-    fn handle_step1_key(&mut self, key: KeyEvent) {
-        let profile_count = self.config.connections.len();
-        let total_items = crate::state::ConnectForm::ENGINE_COUNT + profile_count;
-        if let Mode::ConnectDialog { form } = &mut self.mode {
-            match key.code {
-                KeyCode::Esc => {
-                    self.mode = Mode::Normal;
-                },
-                KeyCode::Up | KeyCode::Char('k') => {
-                    if form.cursor_position == 0 {
-                        form.cursor_position = total_items.saturating_sub(1);
-                    } else {
-                        form.cursor_position -= 1;
-                    }
-                },
-                KeyCode::Down | KeyCode::Char('j') => {
-                    form.cursor_position = (form.cursor_position + 1) % total_items;
-                },
-                KeyCode::Left | KeyCode::Right => {
-                    if form.cursor_position == 0 {
-                        form.cursor_position = total_items.saturating_sub(1);
-                    } else {
-                        form.cursor_position -= 1;
-                    }
-                },
-                KeyCode::Enter => {
-                    if form.is_engine_selected() {
-                        let engine = form.selected_engine();
-                        form.db_type = engine;
-                        form.fields =
-                            crate::state::ConnectForm::fields_for_engine_pub(form.db_type);
-                        let name = form.auto_generate_name();
-                        form.connection_name_cursor = name.len();
-                        form.connection_name = name;
-                        form.active_field = 0;
-                        form.name_conflict = false;
-                        form.step = DialogStep::EnterDetails;
-                    } else if let Some(profile_idx) = form.selected_profile_index()
-                        && let Some(profile) = self.config.connections.get(profile_idx).cloned()
-                    {
-                        let db_type = match profile.db_type.as_str() {
-                            "mysql" => 1,
-                            "sqlite" => 2,
-                            _ => 0,
-                        };
-                        let (password_value, keychain_loaded) = if profile.password_is_keychain() {
-                            match profile.get_password() {
-                                Ok(pass) => (pass, true),
-                                Err(_) => (String::new(), false),
-                            }
-                        } else {
-                            (String::new(), false)
-                        };
-                        form.db_type = db_type;
-                        form.fields = match db_type {
-                            2 => vec![crate::state::ConnectField {
-                                label: "File Path",
-                                value: profile.host.clone(),
-                                cursor: profile.host.len(),
-                                masked: false,
-                                keychain_loaded: false,
-                            }],
-                            _ => vec![
-                                crate::state::ConnectField {
-                                    label: "Host",
-                                    value: profile.host.clone(),
-                                    cursor: profile.host.len(),
-                                    masked: false,
-                                    keychain_loaded: false,
-                                },
-                                crate::state::ConnectField {
-                                    label: "Port",
-                                    value: profile.port.to_string(),
-                                    cursor: profile.port.to_string().len(),
-                                    masked: false,
-                                    keychain_loaded: false,
-                                },
-                                crate::state::ConnectField {
-                                    label: "Database",
-                                    value: profile.database.clone(),
-                                    cursor: profile.database.len(),
-                                    masked: false,
-                                    keychain_loaded: false,
-                                },
-                                crate::state::ConnectField {
-                                    label: "User",
-                                    value: profile.user.clone(),
-                                    cursor: profile.user.len(),
-                                    masked: false,
-                                    keychain_loaded: false,
-                                },
-                                crate::state::ConnectField {
-                                    label: "Password",
-                                    value: password_value,
-                                    cursor: 0,
-                                    masked: true,
-                                    keychain_loaded,
-                                },
-                            ],
-                        };
-                        form.connection_name = profile.name.clone();
-                        form.connection_name_cursor = profile.name.len();
-                        form.ssl_mode = 2;
-                        form.cursor_position = db_type;
-                        form.active_field = 0;
-                        form.name_conflict = false;
-                        form.step = DialogStep::EnterDetails;
-                    }
-                },
-                _ => {},
-            }
-        }
-    }
-
-    fn handle_step2_key(&mut self, key: KeyEvent) {
+impl AppState {
+    pub(crate) fn handle_step2_key(&mut self, key: KeyEvent) {
         if let Mode::ConnectDialog { form } = &mut self.mode {
             let total_fields = form.total_field_count();
 
@@ -278,11 +155,11 @@ impl super::super::AppState {
         }
     }
 
-    fn is_ssl_mode_field(form: &crate::state::ConnectForm) -> bool {
+    pub(crate) fn is_ssl_mode_field(form: &crate::state::ConnectForm) -> bool {
         form.db_type == 0 && form.active_field == form.fields.len() + 1
     }
 
-    fn reset_cursor_for_field(form: &mut crate::state::ConnectForm) {
+    pub(crate) fn reset_cursor_for_field(form: &mut crate::state::ConnectForm) {
         if form.active_field == 0 {
             form.connection_name_cursor = form.connection_name.len();
         } else if form.db_type == 0 && form.active_field == form.fields.len() + 1 {
@@ -292,7 +169,7 @@ impl super::super::AppState {
         }
     }
 
-    fn do_connect(&mut self) {
+    pub(crate) fn do_connect(&mut self) {
         if let Mode::ConnectDialog { form } = &self.mode {
             let dsn = form.build_dsn();
             let masked = form.masked_dsn();

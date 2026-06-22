@@ -1,8 +1,10 @@
 pub(crate) mod command;
+mod command_format;
 mod connect;
 mod explorer;
 mod insert;
 mod normal;
+mod normal_editor;
 mod popup;
 mod result;
 mod visual;
