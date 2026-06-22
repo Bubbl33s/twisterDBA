@@ -17,7 +17,7 @@ Thanks for your interest in contributing.
 - **Build:** `make build` or `cargo build`
 - **Full check:** `make check` (fmt + clippy + build + test)
 - **Auto-fix:** `make fix` (fmt + clippy --fix)
-- **Tests:** `make test` or `bash ai-specs/scripts/cargo-verify.sh`
+- **Tests:** `make test`
 
 The full verification pipeline runs: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo build`, and `cargo test`.
 
@@ -50,11 +50,6 @@ All messages in English.
 - Keep PRs focused on a single feature or fix.
 - Ensure `make check` passes before submitting.
 - Add or update tests as appropriate.
-- Update OpenSpec artifacts if the change touches spec-driven features.
-
-## Spec-Driven Development
-
-This project uses OpenSpec for spec-driven development. See `AGENTS.md` and the `openspec/` directory for the workflow. When a change affects spec-tracked features, update the corresponding artifacts in `openspec/changes/`.
 
 ## License
 
