@@ -23,6 +23,10 @@ impl AppState {
                     self.focused_editor_mut().cancel_query();
                     return;
                 },
+                KeyCode::Char('r') => {
+                    self.execute_script();
+                    return;
+                },
                 KeyCode::Char('p') => {
                     let current = self.focused_editor_mut().buffer.get_content();
                     if let Some(sql) = self.focused_editor_mut().history.navigate_previous(&current)
@@ -75,6 +79,9 @@ impl AppState {
             KeyCode::Char('O') => {
                 self.focused_editor_mut().buffer.insert_newline_above();
                 self.mode = Mode::Insert;
+            },
+            KeyCode::Char('/') => {
+                self.find_start();
             },
             KeyCode::Tab => {
                 self.next_tab();

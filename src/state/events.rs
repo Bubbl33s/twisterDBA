@@ -172,7 +172,14 @@ impl AppState {
                     editor.auto_paginate && editor.current_page > 0
                 };
                 if !is_page_fetch {
-                    self.create_result_tab();
+                    if self.script_force_new_tab {
+                        let split = self.active_split;
+                        let tab = self.focused_split().active_tab;
+                        self.output_results.create_result_tab(Some(split), Some(tab));
+                        self.script_force_new_tab = false;
+                    } else {
+                        self.create_result_tab();
+                    }
                     let output = format!("[{}] Query started", timestamp());
                     self.output_results.output.push(output);
                 } else {
@@ -245,6 +252,8 @@ impl AppState {
                     let _ = data.set("duration_ms", *_duration_ms);
                     runtime.fire_event("QueryExecuted", data);
                 }
+                // Run the next statement of a multi-statement script, if any.
+                self.advance_script_queue();
             },
             DbEvent::QueryError { message, .. } => {
                 self.last_query_error = Some(message.clone());
@@ -255,9 +264,14 @@ impl AppState {
                     self.status_message = Some(format!("UPDATE failed: {}", message));
                     self.cell_edit_new_value = None;
                 }
+                // A failing statement does not abort the rest of the script.
+                self.advance_script_queue();
             },
             DbEvent::QueryCancelled { .. } => {
                 self.focused_editor_mut().mark_completed();
+                // Cancelling aborts any remaining script statements.
+                self.script_queue.clear();
+                self.script_force_new_tab = false;
             },
             DbEvent::TableInfoLoaded { ddl, row_count, table_size, .. } => {
                 if let PopupState::QuickDoc {

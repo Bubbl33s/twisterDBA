@@ -2,7 +2,9 @@ pub(crate) mod command;
 mod command_format;
 mod completion;
 mod connect;
+mod execute;
 mod explorer;
+mod find;
 mod insert;
 mod normal;
 mod normal_editor;
@@ -22,6 +24,7 @@ impl super::AppState {
             Mode::Command { .. } => self.handle_command_key(key),
             Mode::ConnectDialog { .. } => self.handle_connect_dialog_key(key),
             Mode::Visual => self.handle_visual_key(key),
+            Mode::Find => self.handle_find_key(key),
         }
     }
 }

@@ -143,6 +143,51 @@ impl TsParser {
         None
     }
 
+    /// Byte ranges of every top-level `statement` node in `source`, in source
+    /// order. Semicolons and whitespace between statements are excluded, and
+    /// separators inside string literals or comments are correctly ignored
+    /// because the ranges come from the parse tree rather than naive splitting.
+    pub fn split_statements(&mut self, source: &str) -> Vec<Range<usize>> {
+        let mut ranges = Vec::new();
+        let tree = match self.parse(source) {
+            Some(t) => t,
+            None => return ranges,
+        };
+        let mut cursor = tree.root_node().walk();
+        Self::collect_statements(&mut cursor, source, &mut ranges);
+        ranges
+    }
+
+    /// Walk the tree collecting the top-most `statement` nodes — once a
+    /// statement is found its subtree is not descended into, so statements
+    /// nested inside subqueries are not double-counted.
+    fn collect_statements(cursor: &mut TreeCursor, source: &str, ranges: &mut Vec<Range<usize>>) {
+        let node = cursor.node();
+        if node.is_named() && is_statement_or_root(&node) {
+            let mut end = node.end_byte();
+            if let Some(sib) = node.next_sibling()
+                && !sib.is_named()
+                && sib.kind() == ";"
+            {
+                end = sib.end_byte();
+            }
+            let text = &source[node.start_byte()..end];
+            if !text.trim().is_empty() {
+                ranges.push(node.start_byte()..end);
+            }
+            return;
+        }
+        if cursor.goto_first_child() {
+            loop {
+                Self::collect_statements(cursor, source, ranges);
+                if !cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+            cursor.goto_parent();
+        }
+    }
+
     pub fn extract_text<'a>(&self, source: &'a str, range: Range<usize>) -> &'a str {
         let end = range.end.min(source.len());
         let start = range.start.min(end);
@@ -313,6 +358,49 @@ mod tests {
         let comment_pos = 5;
         let range = parser.find_statement_at(source, comment_pos);
         assert!(range.is_none());
+    }
+
+    #[test]
+    fn test_split_multiple_statements() {
+        let mut parser = TsParser::new();
+        let source = "SELECT 1; SELECT 2; SELECT 3;";
+        let ranges = parser.split_statements(source);
+        let texts: Vec<&str> = ranges.iter().map(|r| source[r.start..r.end].trim()).collect();
+        assert_eq!(texts, vec!["SELECT 1;", "SELECT 2;", "SELECT 3;"]);
+    }
+
+    #[test]
+    fn test_split_semicolon_in_string() {
+        let mut parser = TsParser::new();
+        let source = "SELECT ';' AS a; SELECT 2;";
+        let ranges = parser.split_statements(source);
+        let texts: Vec<&str> = ranges.iter().map(|r| source[r.start..r.end].trim()).collect();
+        assert_eq!(texts, vec!["SELECT ';' AS a;", "SELECT 2;"]);
+    }
+
+    #[test]
+    fn test_split_single_statement() {
+        let mut parser = TsParser::new();
+        let source = "SELECT * FROM users";
+        let ranges = parser.split_statements(source);
+        assert_eq!(ranges.len(), 1);
+        assert_eq!(source[ranges[0].start..ranges[0].end].trim(), "SELECT * FROM users");
+    }
+
+    #[test]
+    fn test_split_empty_and_whitespace() {
+        let mut parser = TsParser::new();
+        assert!(parser.split_statements("").is_empty());
+        assert!(parser.split_statements("   \n  \n").is_empty());
+    }
+
+    #[test]
+    fn test_split_multiline() {
+        let mut parser = TsParser::new();
+        let source = "SELECT 1;\n\nSELECT 2;";
+        let ranges = parser.split_statements(source);
+        let texts: Vec<&str> = ranges.iter().map(|r| source[r.start..r.end].trim()).collect();
+        assert_eq!(texts, vec!["SELECT 1;", "SELECT 2;"]);
     }
 
     #[test]

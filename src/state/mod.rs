@@ -2,6 +2,7 @@ pub mod connection;
 mod connection_types;
 pub mod dsn;
 pub mod events;
+pub mod find;
 pub mod handlers;
 pub mod mode;
 pub mod output;
@@ -81,6 +82,14 @@ pub struct AppState {
     pub(crate) cell_edit_col: usize,
     pub(crate) pending_keychain_password: Option<String>,
     pub(crate) pending_profile_name: Option<String>,
+    /// Remaining statements queued by a multi-statement script execution; each
+    /// is submitted once the previous one completes so results land in order.
+    pub(crate) script_queue: VecDeque<String>,
+    /// When set, the next `QueryStarted` opens a fresh result tab instead of
+    /// reusing the editor's tab — used to give each script statement its own tab.
+    pub(crate) script_force_new_tab: bool,
+    /// Incremental find/replace state; populated while in `Mode::Find`.
+    pub(crate) find: find::FindState,
 }
 
 const SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -119,6 +128,9 @@ impl AppState {
             cell_edit_col: 0,
             pending_keychain_password: None,
             pending_profile_name: None,
+            script_queue: VecDeque::new(),
+            script_force_new_tab: false,
+            find: find::FindState::new(),
         }
     }
 

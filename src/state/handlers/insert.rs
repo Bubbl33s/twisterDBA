@@ -37,6 +37,10 @@ impl super::super::AppState {
                 self.focused_editor_mut().cancel_query();
                 return;
             }
+            if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('r') {
+                self.execute_script();
+                return;
+            }
             if let Some(binding) = execute_binding
                 && key_matches_config(&key, binding)
             {
