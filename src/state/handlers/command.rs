@@ -48,7 +48,12 @@ pub fn mask_raw_dsn(dsn: &str) -> String {
 impl AppState {
     pub(crate) fn handle_command_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Esc => self.mode = Mode::Normal,
+            KeyCode::Esc => {
+                // Drop any selection carried in from Visual mode so a later
+                // `:format` does not act on a stale selection.
+                self.focused_editor_mut().buffer.clear_selection();
+                self.mode = Mode::Normal;
+            },
             KeyCode::Enter => {
                 let buffer = match &self.mode {
                     Mode::Command { buffer } => buffer.clone(),
@@ -159,6 +164,11 @@ impl AppState {
 
     fn execute_command(&mut self, buffer: String) {
         let trimmed = buffer.trim();
+        // Only `:format` consumes a selection carried in from Visual mode; every
+        // other command drops it so it cannot leak into a later `:format`.
+        if trimmed != "format" {
+            self.focused_editor_mut().buffer.clear_selection();
+        }
         match trimmed {
             "q" | "quit" => self.should_quit = true,
             "help" | "h" => {
@@ -171,7 +181,7 @@ impl AppState {
                     "  upper           - Convert SQL keywords to upper case".to_string(),
                     "  lower           - Convert SQL keywords to lower case".to_string(),
                     "  keychain delete <profile> - Delete stored keychain password".to_string(),
-                    "  format          - Format SQL (coming soon)".to_string(),
+                    "  format          - Format SQL (buffer or visual selection)".to_string(),
                     "  lua <code>      - Execute Lua code".to_string(),
                     "  help | h        - Show this help".to_string(),
                 ];
@@ -208,6 +218,11 @@ impl AppState {
             },
             "lower" => {
                 self.toggle_keyword_case(false);
+                self.mode = Mode::Normal;
+                return;
+            },
+            "format" => {
+                self.format_sql();
                 self.mode = Mode::Normal;
                 return;
             },

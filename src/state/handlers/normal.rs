@@ -110,6 +110,9 @@ impl super::super::AppState {
                 return;
             },
             KeyCode::Char('v') => {
+                if self.focused_window == Window::QueryEditor {
+                    self.focused_editor_mut().buffer.set_selection_anchor();
+                }
                 self.mode = super::super::Mode::Visual;
                 return;
             },

@@ -5,6 +5,7 @@ pub enum Mode {
     Command { buffer: String },
     ConnectDialog { form: super::connection::ConnectForm },
     Visual,
+    Find,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]

@@ -30,6 +30,8 @@ pub fn get_keybindings(window: &Window, mode: &Mode) -> Vec<KeyBinding> {
                 KeyBinding { keys: "w/b/e", description: "Word motion" },
                 KeyBinding { keys: "i/I/a/A/o/O", description: "Enter Insert mode" },
                 KeyBinding { keys: "Ctrl+E", description: "Execute statement" },
+                KeyBinding { keys: "Ctrl+R", description: "Execute script (all statements)" },
+                KeyBinding { keys: "/", description: "Find / replace in buffer" },
                 KeyBinding { keys: "Ctrl+C", description: "Cancel query" },
                 KeyBinding { keys: "Ctrl+P/N", description: "History prev/next" },
                 KeyBinding { keys: "Ctrl+T", description: "Toggle auto-paginate" },
@@ -95,6 +97,20 @@ pub fn get_keybindings(window: &Window, mode: &Mode) -> Vec<KeyBinding> {
         Mode::Visual => vec![
             KeyBinding { keys: "Esc", description: "Return to Normal mode" },
             KeyBinding { keys: "h/j/k/l", description: "Extend selection" },
+            KeyBinding { keys: "w/b/e", description: "Extend by word" },
+            KeyBinding { keys: "0/$ / g/G", description: "Line/buffer ends" },
+            KeyBinding { keys: "Ctrl+E", description: "Execute selection" },
+            KeyBinding { keys: "Ctrl+R", description: "Execute selection as script" },
+            KeyBinding { keys: ":", description: "Command palette (e.g. :format)" },
+        ],
+        Mode::Find => vec![
+            KeyBinding { keys: "Type", description: "Edit search query (live highlight)" },
+            KeyBinding { keys: "Ctrl+N / Down", description: "Next match" },
+            KeyBinding { keys: "Ctrl+P / Up", description: "Previous match" },
+            KeyBinding { keys: "Tab", description: "Toggle search / replace field" },
+            KeyBinding { keys: "Enter", description: "Replace current (in replace field) / next" },
+            KeyBinding { keys: "Ctrl+A", description: "Replace all" },
+            KeyBinding { keys: "Esc", description: "Exit find" },
         ],
     }
 }

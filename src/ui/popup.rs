@@ -199,6 +199,7 @@ pub fn render_keymap_help(f: &mut Frame, area: Rect, window: &Window, mode: &Mod
         Mode::Command { .. } => "COMMAND",
         Mode::ConnectDialog { .. } => "CONNECT",
         Mode::Visual => "VISUAL",
+        Mode::Find => "FIND",
     };
     let panel_str = match window {
         Window::SchemaExplorer => "Schema Explorer",

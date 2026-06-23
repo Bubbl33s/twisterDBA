@@ -43,6 +43,13 @@ pub fn render_status_bar(f: &mut Frame, area: Rect, state: &AppState, theme: &Th
         },
         Mode::ConnectDialog { .. } => "CONNECT".to_string(),
         Mode::Visual => "VISUAL".to_string(),
+        Mode::Find => {
+            if state.find.editing_replace {
+                format!("FIND  /{}  →{}", state.find.query, state.find.replace)
+            } else {
+                format!("FIND  /{}", state.find.query)
+            }
+        },
     };
 
     let mode_style = match &state.mode {
@@ -51,6 +58,7 @@ pub fn render_status_bar(f: &mut Frame, area: Rect, state: &AppState, theme: &Th
         Mode::Command { .. } => Style::default().bg(Color::Blue).fg(Color::White),
         Mode::ConnectDialog { .. } => Style::default().bg(Color::Cyan).fg(Color::Black),
         Mode::Visual => Style::default().bg(Color::LightMagenta).fg(Color::Black),
+        Mode::Find => Style::default().bg(Color::Yellow).fg(Color::Black),
     };
 
     let mut exp_labels: Vec<Span> = Vec::new();
@@ -96,7 +104,10 @@ pub fn render_status_bar(f: &mut Frame, area: Rect, state: &AppState, theme: &Th
         },
         Mode::Command { .. } => " Enter:Exec  Esc:Cancel",
         Mode::ConnectDialog { .. } => " Tab:Next  Esc:Cancel  Enter:OK",
-        Mode::Visual => " Esc:Normal",
+        Mode::Visual => " h/j/k/l:Select  Ctrl+E:Exec  Ctrl+R:Script  ::Cmd  Esc:Normal",
+        Mode::Find => {
+            " Type:Search  Ctrl+N/P:Next/Prev  Tab:Replace field  Enter:Replace  Ctrl+A:All  Esc:Exit"
+        },
     };
 
     let exp_para = Paragraph::new(Line::from(exp_labels)).style(Style::default().bg(explorer_bg));

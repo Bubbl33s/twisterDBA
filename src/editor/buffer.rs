@@ -11,6 +11,9 @@ pub struct TextBuffer {
     yank: Option<String>,
     tab_width: usize,
     pub(super) last_key: Option<char>,
+    /// Anchor `(row, col)` of an active visual selection; the other end is the
+    /// cursor. `None` when there is no selection.
+    pub selection_anchor: Option<(usize, usize)>,
 }
 
 impl TextBuffer {
@@ -23,7 +26,102 @@ impl TextBuffer {
             yank: None,
             tab_width: 4,
             last_key: None,
+            selection_anchor: None,
         }
+    }
+
+    /// Begin a visual selection anchored at the current cursor position.
+    pub fn set_selection_anchor(&mut self) {
+        self.selection_anchor = Some((self.cursor_row, self.cursor_col));
+    }
+
+    /// Drop any active selection.
+    pub fn clear_selection(&mut self) {
+        self.selection_anchor = None;
+    }
+
+    /// The selection as a normalized `((start_row, start_col), (end_row, end_col))`
+    /// pair in document order (`start <= end`), or `None` when no anchor is set.
+    pub fn selection_range(&self) -> Option<((usize, usize), (usize, usize))> {
+        let anchor = self.selection_anchor?;
+        let cursor = (self.cursor_row, self.cursor_col);
+        if anchor <= cursor { Some((anchor, cursor)) } else { Some((cursor, anchor)) }
+    }
+
+    /// The `(row, col)` grapheme position for a byte offset into the flattened
+    /// buffer content. Rows are joined with single `\n` separators.
+    pub fn byte_to_position(&self, target: usize) -> (usize, usize) {
+        let mut offset = 0;
+        for (row, line) in self.lines.iter().enumerate() {
+            if target <= offset + line.len() {
+                let within = target - offset;
+                let col = line.grapheme_indices(true).take_while(|(i, _)| *i < within).count();
+                return (row, col);
+            }
+            offset += line.len() + 1;
+        }
+        let last = self.lines.len().saturating_sub(1);
+        (last, self.line_len(last))
+    }
+
+    /// Flat byte offsets `(start, end)` of the current selection over the
+    /// joined buffer content, or `None` when there is no selection.
+    pub fn selection_byte_range(&self) -> Option<(usize, usize)> {
+        let ((sr, sc), (er, ec)) = self.selection_range()?;
+        let flat = |row: usize, col: usize| -> usize {
+            let mut offset = 0;
+            for (i, line) in self.lines.iter().enumerate() {
+                if i == row {
+                    return offset + Self::byte_offset(line, col);
+                }
+                offset += line.len() + 1;
+            }
+            offset
+        };
+        Some((flat(sr, sc), flat(er, ec)))
+    }
+
+    /// The text covered by the current selection, joining multiple lines with
+    /// `\n`. Returns `None` when there is no selection or it is zero-width.
+    pub fn selected_text(&self) -> Option<String> {
+        let ((sr, sc), (er, ec)) = self.selection_range()?;
+        if sr == er && sc == ec {
+            return None;
+        }
+        let sb = Self::byte_offset(&self.lines[sr], sc);
+        let eb = Self::byte_offset(&self.lines[er], ec);
+        if sr == er {
+            return Some(self.lines[sr][sb..eb].to_string());
+        }
+        let mut out = String::new();
+        out.push_str(&self.lines[sr][sb..]);
+        out.push('\n');
+        for line in &self.lines[sr + 1..er] {
+            out.push_str(line);
+            out.push('\n');
+        }
+        out.push_str(&self.lines[er][..eb]);
+        Some(out)
+    }
+
+    /// Replace the half-open byte range `start..end` of the flattened buffer
+    /// content with `text` (which may contain newlines). Offsets are snapped to
+    /// char boundaries; the cursor is left at the end of the inserted text.
+    pub fn replace_range_bytes(&mut self, start: usize, end: usize, text: &str) {
+        let mut content = self.get_content();
+        let mut s = start.min(content.len());
+        let mut e = end.min(content.len());
+        if s > e {
+            std::mem::swap(&mut s, &mut e);
+        }
+        while s > 0 && !content.is_char_boundary(s) {
+            s -= 1;
+        }
+        while e < content.len() && !content.is_char_boundary(e) {
+            e += 1;
+        }
+        content.replace_range(s..e, text);
+        self.set_content(&content);
     }
 
     fn grapheme_count(line: &str) -> usize {
@@ -53,6 +151,27 @@ impl TextBuffer {
 
     pub fn get_content(&self) -> String {
         self.lines.join("\n")
+    }
+
+    /// Move the cursor to the `(row, col)` corresponding to a byte offset into
+    /// the flattened buffer content, snapping to the nearest grapheme boundary.
+    pub fn move_cursor_to_byte(&mut self, target: usize) {
+        let mut offset = 0;
+        for (row, line) in self.lines.iter().enumerate() {
+            if target <= offset + line.len() {
+                let within = target - offset;
+                let col = line.grapheme_indices(true).take_while(|(i, _)| *i < within).count();
+                self.cursor_row = row;
+                self.cursor_col = col;
+                if self.cursor_row < self.scroll_offset {
+                    self.scroll_offset = self.cursor_row;
+                }
+                return;
+            }
+            offset += line.len() + 1;
+        }
+        self.cursor_row = self.lines.len() - 1;
+        self.cursor_col = self.line_len(self.cursor_row);
     }
 
     pub fn cursor_byte_offset(&self) -> usize {
@@ -423,5 +542,86 @@ impl TextBuffer {
             },
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn buffer_with(content: &str) -> TextBuffer {
+        let mut b = TextBuffer::new();
+        b.set_content(content);
+        b
+    }
+
+    #[test]
+    fn selection_forward_single_line() {
+        let mut b = buffer_with("SELECT id FROM users");
+        b.cursor_row = 0;
+        b.cursor_col = 0;
+        b.set_selection_anchor();
+        b.cursor_col = 9; // after "SELECT id"
+        assert_eq!(b.selected_text().as_deref(), Some("SELECT id"));
+    }
+
+    #[test]
+    fn selection_backward_normalizes() {
+        let mut b = buffer_with("SELECT id FROM users");
+        b.cursor_col = 9;
+        b.set_selection_anchor();
+        b.cursor_col = 0; // cursor before anchor
+        assert_eq!(b.selected_text().as_deref(), Some("SELECT id"));
+    }
+
+    #[test]
+    fn selection_multi_line() {
+        let mut b = buffer_with("SELECT id\nFROM users\nWHERE id = 1");
+        b.cursor_row = 0;
+        b.cursor_col = 7; // at "id"
+        b.set_selection_anchor();
+        b.cursor_row = 2;
+        b.cursor_col = 5; // partway into "WHERE"
+        assert_eq!(b.selected_text().as_deref(), Some("id\nFROM users\nWHERE"));
+    }
+
+    #[test]
+    fn selection_partial_first_and_last_line() {
+        let mut b = buffer_with("aaa\nbbb");
+        b.cursor_row = 0;
+        b.cursor_col = 1;
+        b.set_selection_anchor();
+        b.cursor_row = 1;
+        b.cursor_col = 2;
+        assert_eq!(b.selected_text().as_deref(), Some("aa\nbb"));
+    }
+
+    #[test]
+    fn empty_selection_is_none() {
+        let mut b = buffer_with("SELECT 1");
+        b.cursor_col = 3;
+        b.set_selection_anchor();
+        // cursor stays put: zero-width selection
+        assert_eq!(b.selected_text(), None);
+        b.clear_selection();
+        assert_eq!(b.selected_text(), None);
+    }
+
+    #[test]
+    fn replace_range_bytes_across_lines() {
+        let mut b = buffer_with("SELECT 1;\nSELECT 2;");
+        // Replace "SELECT 1" (bytes 0..8) with "select one".
+        b.replace_range_bytes(0, 8, "select one");
+        assert_eq!(b.get_content(), "select one;\nSELECT 2;");
+    }
+
+    #[test]
+    fn byte_to_position_matches_content() {
+        let b = buffer_with("ab\ncd");
+        assert_eq!(b.byte_to_position(0), (0, 0));
+        assert_eq!(b.byte_to_position(2), (0, 2));
+        assert_eq!(b.byte_to_position(3), (1, 0)); // after "ab\n"
+        assert_eq!(b.byte_to_position(5), (1, 2));
     }
 }

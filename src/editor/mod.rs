@@ -98,6 +98,43 @@ impl SqlEditor {
         true
     }
 
+    /// Submit arbitrary SQL verbatim (no statement extraction, no pagination
+    /// injection). Used for visual-selection and multi-statement script
+    /// execution. Returns `false` if a query is already running or `sql` is
+    /// blank.
+    pub fn execute_sql(
+        &mut self,
+        db_tx: &mpsc::UnboundedSender<DbCommand>,
+        connection_name: &str,
+        sql: &str,
+    ) -> bool {
+        if self.executing {
+            return false;
+        }
+        let sql = sql.trim();
+        if sql.is_empty() {
+            return false;
+        }
+
+        self.cancel_query();
+        let cancel = CancellationToken::new();
+        self.current_cancel = Some(cancel.clone());
+
+        self.history.push(sql.to_string());
+        self.last_executed_sql = None;
+        self.current_page = 0;
+
+        let _ = db_tx.send(DbCommand::ExecuteQuery {
+            connection_name: connection_name.to_string(),
+            sql: sql.to_string(),
+            cancel,
+            auto_paginate: false,
+            page_size: self.page_size,
+        });
+        self.executing = true;
+        true
+    }
+
     pub fn cancel_query(&mut self) {
         if let Some(token) = self.current_cancel.take() {
             token.cancel();
